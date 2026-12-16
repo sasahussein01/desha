@@ -84,7 +84,7 @@ body{
 }
 #input::placeholder{color:#6c7a8d}
 .sendbtn{
-  flex:0 0 auto;width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;
+  order:-1;flex:0 0 auto;width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;
   background:linear-gradient(150deg,var(--gold),#d2951f);color:#1a1205;display:grid;place-items:center;
   box-shadow:0 6px 16px rgba(242,181,68,.25);
 }
@@ -133,3 +133,5 @@ body{
 .ghost{width:100%;padding:12px;border-radius:15px;background:transparent;border:1px solid var(--line);color:var(--muted);font-family:var(--font);font-size:14px;cursor:pointer}
 .row2{display:grid;gap:8px}
 @media(min-width:520px){ .row2{grid-template-columns:1fr 1fr} }
+
+.ic-send{transform:scaleX(-1)}
