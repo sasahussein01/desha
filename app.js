@@ -122,8 +122,7 @@ function progressText(p) {
   const pct = Math.max(0, Math.min(1, p.progress || 0));
   el.barFill.style.width = (pct * 100).toFixed(1) + '%';
   el.pct.textContent = Math.round(pct * 100) + '%';
-  const t = (p.text || '').replace(/^Fetching param cache\[|^Loading model from cache\[|^Loading model using wasm/, m => m.replace('[', ' '));
-  el.detail.textContent = t.slice(0, 90);
+  el.detail.textContent = String(p.text || '').slice(0, 90);
 }
 
 async function initModel(key) {
