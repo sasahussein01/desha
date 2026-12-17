@@ -29,7 +29,7 @@ const MAX_TURNS = 5;
 const $ = (id) => document.getElementById(id);
 const el = {
   chat: $('chat'), input: $('input'), sendBtn: $('sendBtn'), composer: $('composer'),
-  status: $('status'), clearBtn: $('clearBtn'),
+  status: $('status'), clearBtn: $('clearBtn'), note: $('note'), modeBtn: $('modeBtn'),
   welcome: $('welcome'), loading: $('loading'), nogpu: $('nogpu'), error: $('error'),
   barFill: $('barFill'), pct: $('pct'), detail: $('detail'),
   loadTitle: $('loadTitle'), loadSub: $('loadSub'),
@@ -42,6 +42,12 @@ let modelKey = localStorage.getItem(MODEL_KEY) || 'main';
 let variant = 'f16';
 let busy = false;
 let history = loadHistory();
+let mode = 'server';
+try { mode = localStorage.getItem('desha.mode.v1') || 'server'; } catch {}
+const SERVER_CHAIN = [
+  { url: 'https://api.apiaifree.com/v1/chat/completions', model: null, max: 700 },
+  { url: 'https://api.llm7.io/v1/chat/completions', model: 'gpt-oss:20b', max: 1200 }
+];
 let secMode = false;
 try { secMode = localStorage.getItem('desha.secmode.v1') === '1'; } catch {}
 document.addEventListener('desha-secmode', (e) => { secMode = !!e.detail; });
@@ -109,6 +115,94 @@ function renderAll() {
   }
   if (history.length) el.clearBtn.hidden = false;
   scrollDown();
+}
+
+/* ---------- الوضع ---------- */
+function isLocal() { return mode !== 'server'; }
+
+function applyMode() {
+  const local = isLocal();
+  el.note.textContent = local
+    ? 'الموديل بيشتغل جوه جهازك. مفيش أي رسالة بتتبعت لأي سيرفر.'
+    : 'رسائلك بتتبعت لخدمة مجانية على النت عشان تتجاوب. مفيش تسجيل ولا حساب.';
+  el.note.classList.toggle('warnline', !local);
+  el.modeBtn.textContent = local ? 'على جهازك' : 'سيرفر';
+  el.modeBtn.classList.toggle('local', local);
+  el.status.textContent = local ? 'على جهازك · مفيش حاجة بتطلع' : 'سيرفر · الرد من برة';
+}
+
+function chooseMode(m) {
+  if (m === 'server') {
+    mode = 'server';
+    try { localStorage.setItem('desha.mode.v1', 'server'); } catch {}
+    applyMode();
+    enterChat();
+    show(null);
+    el.composer.hidden = false;
+    el.input.focus();
+    return;
+  }
+  mode = 'local';
+  try { localStorage.setItem('desha.mode.v1', 'local'); } catch {}
+  applyMode();
+  initModel(m === 'local-light' ? 'light' : 'main');
+}
+
+function enterChat() {
+  el.clearBtn.hidden = history.length === 0;
+  if (!el.chat.querySelector('[data-greeting]') && !history.length) {
+    const { wrap } = bubbleNode('assistant', 'أهلاً 👋 أنا ديشا. اكتبلي أي حاجة: ترجمة، تلخيص، رسالة، أو سؤال.');
+    wrap.dataset.greeting = '1';
+    el.chat.appendChild(wrap);
+  }
+}
+
+/* ---------- الرد من السيرفر ---------- */
+async function serverReply(messages, onDelta) {
+  let lastErr = null;
+  for (const ep of SERVER_CHAIN) {
+    try {
+      const body = { messages, stream: true, max_tokens: ep.max, temperature: 0.6 };
+      if (ep.model) body.model = ep.model;
+      const res = await fetch(ep.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) { lastErr = new Error('http ' + res.status); continue; }
+      const ct = res.headers.get('content-type') || '';
+      if (ct.includes('event-stream') && res.body) {
+        const reader = res.body.getReader();
+        const dec2 = new TextDecoder();
+        let buf = '', acc = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec2.decode(value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop();
+          for (const line of lines) {
+            const t = line.trim();
+            if (!t.startsWith('data:')) continue;
+            const payload = t.slice(5).trim();
+            if (!payload || payload === '[DONE]') continue;
+            try {
+              const j = JSON.parse(payload);
+              const d = j.choices?.[0]?.delta?.content || '';
+              if (d) { acc += d; onDelta(acc); }
+            } catch {}
+          }
+        }
+        if (acc.trim()) return acc.trim();
+        lastErr = new Error('empty stream'); continue;
+      }
+      const j = await res.json();
+      const txt = (j.choices?.[0]?.message?.content || '').trim();
+      if (txt) return txt;
+      lastErr = new Error('empty body');
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('all endpoints failed');
 }
 
 /* ---------- الحالة ---------- */
@@ -184,10 +278,52 @@ function buildMessages() {
   return [{ role: 'system', content: sys }, ...recent.map(m => ({ role: m.role, content: m.content }))];
 }
 
+function dotsHTML() { return '<span class="dots"><i></i><i></i><i></i></span>'; }
+
+function failReply(wrap, bubble) {
+  bubble.classList.add('failed');
+  bubble.textContent = 'مش قادر أوصل للسيرفر دلوقتي — ممكن يكون مشغول أو النت فصل.';
+  const box = document.createElement('div');
+  box.className = 'retry';
+  const b1 = document.createElement('button');
+  b1.className = 'btn2';
+  b1.textContent = 'جرّب تاني';
+  b1.addEventListener('click', () => retryInto(wrap, bubble));
+  const b2 = document.createElement('button');
+  b2.className = 'btn2';
+  b2.textContent = 'شغّل الموديل على جهازك';
+  b2.addEventListener('click', () => { show(null); chooseMode('local-main'); });
+  box.appendChild(b1);
+  box.appendChild(b2);
+  wrap.appendChild(box);
+}
+
+async function retryInto(wrap, bubble) {
+  const old = wrap.querySelector('.retry');
+  if (old) old.remove();
+  bubble.classList.remove('failed');
+  bubble.innerHTML = dotsHTML();
+  setBusy(true);
+  setStatus('بيكتب…');
+  try {
+    const txt = await serverReply(buildMessages(), (acc) => { bubble.textContent = acc; scrollDown(); });
+    bubble.textContent = txt;
+    history.push({ role: 'assistant', content: txt });
+    saveHistory();
+  } catch (e) {
+    failReply(wrap, bubble);
+  } finally {
+    setBusy(false);
+    applyMode();
+  }
+}
+
 async function send() {
   const text = el.input.value.trim();
-  if (!text || !engine) return;
+  if (!text) return;
   if (busy) { stop(); return; }
+  if (isLocal() && !engine) return;
+
   const greet = el.chat.querySelector('[data-greeting]');
   if (greet) greet.remove();
 
@@ -201,11 +337,31 @@ async function send() {
   scrollDown();
 
   const { wrap, bubble } = bubbleNode('assistant', '');
-  bubble.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
+  bubble.innerHTML = dotsHTML();
   el.chat.appendChild(wrap);
   scrollDown();
   setBusy(true);
   setStatus('بيكتب…');
+
+  if (!isLocal()) {
+    try {
+      const txt = await serverReply(buildMessages(), (acc) => {
+        bubble.textContent = acc;
+        scrollDown();
+      });
+      bubble.textContent = txt;
+      history.push({ role: 'assistant', content: txt });
+      saveHistory();
+    } catch (e) {
+      console.error(e);
+      failReply(wrap, bubble);
+    } finally {
+      setBusy(false);
+      applyMode();
+      el.input.focus();
+    }
+    return;
+  }
 
   let acc = '';
   let last = 0;
@@ -230,7 +386,7 @@ async function send() {
     bubble.textContent = acc.trim() || 'حصلت مشكلة وأنا بكتب الرد. جرّب تاني.';
   } finally {
     setBusy(false);
-    setStatus('جاهز · شغال على جهازك');
+    applyMode();
     history.push({ role: 'assistant', content: bubble.textContent });
     saveHistory();
     scrollDown();
@@ -270,8 +426,10 @@ function wire() {
   $('errReload').addEventListener('click', () => location.reload());
   $('errLight').addEventListener('click', () => initModel('light'));
   document.querySelectorAll('.modelCard').forEach(card => {
-    card.addEventListener('click', () => initModel(card.dataset.model));
+    card.addEventListener('click', () => chooseMode(card.dataset.mode));
   });
+  el.modeBtn.addEventListener('click', () => { show('welcome'); });
+  $('nogpuServer').addEventListener('click', () => { show(null); chooseMode('server'); });
 }
 
 /* ---------- الإقلاع ---------- */
@@ -279,6 +437,18 @@ async function boot() {
   wire();
   renderAll();
   autoGrow();
+  applyMode();
+
+  if (!isLocal()) {
+    if (history.length) {
+      show(null);
+      el.composer.hidden = false;
+      enterChat();
+    } else {
+      show('welcome');
+    }
+    return;
+  }
 
   if (!('gpu' in navigator)) { show('nogpu'); return; }
   let adapter = null;
@@ -292,7 +462,7 @@ async function boot() {
     console.error(err);
     show('error');
     el.errTitle.textContent = 'مش قادر أحمّل ديشا';
-    el.errText.textContent = 'الملفات الأساسية مش وصلت. اتأكد من النت وجرّب تاني.';
+    el.errText.textContent = 'ملفات الموديل مش وصلت. اتأكد من النت وجرّب تاني، أو اشتغل على السيرفر.';
     el.errLight.hidden = true;
     return;
   }
@@ -302,7 +472,6 @@ async function boot() {
     initModel(modelKey);
   } else {
     show('welcome');
-    setStatus('مستني تبدأ');
   }
 }
 
