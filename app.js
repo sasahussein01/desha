@@ -1,8 +1,8 @@
-/* ديشا — الموديل بيشتغل جوه المتصفح على جهاز المستخدم. */
+/* ديشا — مساعد شخصي عربي. الردود بتيجي من خدمة على النت. */
 
 import { openSecurityPanel, securityPersonaAppend } from './security.js';
 
-const SYSTEM_PROMPT = `اسمك ديشا، مساعد شخصي شغال على هاتف المستخدم بدون إنترنت.
+const SYSTEM_PROMPT = `اسمك ديشا، مساعد شخصي شغال على هاتف المستخدم.
 اتكلم بالمصري، ولو المستخدم كتب بلغة تانية رد بنفس اللغة.
 في الترجمة: اكتب الترجمة الإنجليزية بس، ومتكتبش النص العربي الأصلي في الرد، وانقل الأرقام والتواريخ زي ما هي. الترجمة تفضل ترجمة قصيرة زي ما هي، مش شرح.
 لو الطلب فيه أكتر من خطوة، نفّذها كلها ورد بالنتيجة النهائية بس.
@@ -11,38 +11,18 @@ const SYSTEM_PROMPT = `اسمك ديشا، مساعد شخصي شغال على �
 الكود تحطه في بلوك ``` مع اسم اللغة، والشرح حواليه بالعربي.
 متكتبش خطوات تفكيرك.`;
 
-const MODELS = {
-  light: {
-    label: 'ديشا الخفيف',
-    size: 290,
-    ids: { f16: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', f32: 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC' }
-  },
-  main: {
-    label: 'ديشا الأساسي',
-    size: 880,
-    ids: { f16: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', f32: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC' }
-  }
-};
+const PRIMARY = { url: 'https://api.apiaifree.com/v1/chat/completions', model: null, max: 2400 };
+const ALT = { url: 'https://api.llm7.io/v1/chat/completions', model: 'gpt-oss:20b', max: 2600 };
 
 const CHAT_KEY = 'desha.chat.v1';
-const MODEL_KEY = 'desha.model.v1';
-const MAX_TURNS = 5;
-const MAX_NEW_TOKENS = 1400;
+const MAX_TURNS = 6;
 
 const $ = (id) => document.getElementById(id);
 const el = {
   chat: $('chat'), input: $('input'), sendBtn: $('sendBtn'), composer: $('composer'),
-  status: $('status'), clearBtn: $('clearBtn'), note: $('note'),
-  welcome: $('welcome'), loading: $('loading'), nogpu: $('nogpu'), error: $('error'),
-  barFill: $('barFill'), pct: $('pct'), detail: $('detail'),
-  loadTitle: $('loadTitle'), loadSub: $('loadSub'),
-  errTitle: $('errTitle'), errText: $('errText')
+  status: $('status'), clearBtn: $('clearBtn'), note: $('note')
 };
 
-let webllm = null;
-let engine = null;
-let modelKey = localStorage.getItem(MODEL_KEY) || 'light';
-let variant = 'f16';
 let busy = false;
 let history = loadHistory();
 let secMode = false;
@@ -58,12 +38,26 @@ function loadHistory() {
 function saveHistory() {
   try { localStorage.setItem(CHAT_KEY, JSON.stringify(history.slice(-40))); } catch {}
 }
-function show(which) {
-  for (const k of ['welcome', 'loading', 'nogpu', 'error']) {
-    const node = el[k];
-    if (node) node.hidden = (k !== which);
-  }
-}
+
+const $ = (id) => document.getElementById(id);
+const el = {
+  chat: $('chat'), input: $('input'), sendBtn: $('sendBtn'), composer: $('composer'),
+  status: $('status'), clearBtn: $('clearBtn'), note: $('note'),
+  welcome: $('welcome'), loading: $('loading'), nogpu: $('nogpu'), error: $('error'),
+  barFill: $('barFill'), pct: $('pct'), detail: $('detail'),
+  loadTitle: $('loadTitle'), loadSub: $('loadSub'),
+  errTitle: $('errTitle'), errText: $('errText')
+};
+
+let webllm = null;
+let engine = null;
+let modelKey = localStorage.getItem(MODEL_KEY) || 'light';
+let busy = false;
+let history = loadHistory();
+let secMode = false;
+try { secMode = localStorage.getItem('desha.secmode.v1') === '1'; } catch {}
+document.addEventListener('desha-secmode', (e) => { secMode = !!e.detail; });
+
 
 /* ---------- رسم المحتوى + مربع الكود ---------- */
 function codeBlock(code, lang) {
@@ -183,6 +177,7 @@ function enterChat() {
   }
 }
 
+
 function setStatus(t) { el.status.textContent = t; }
 
 function setBusy(on) {
@@ -193,50 +188,74 @@ function setBusy(on) {
   el.sendBtn.setAttribute('aria-label', on ? 'إيقاف' : 'إرسال');
 }
 
-function progressText(p) {
-  const pct = Math.max(0, Math.min(1, p.progress || 0));
-  el.barFill.style.width = (pct * 100).toFixed(1) + '%';
-  el.pct.textContent = Math.round(pct * 100) + '%';
-  el.detail.textContent = String(p.text || '').slice(0, 90);
-}
+/* ---------- النداء ---------- */
+class NetError extends Error {}
 
-async function initModel(key) {
-  modelKey = key;
-  try { localStorage.setItem(MODEL_KEY, key); } catch {}
-  const spec = MODELS[key];
-  const modelId = spec.ids[variant];
-  show('loading');
-  el.loadTitle.textContent = 'بنزّل الموديل على جهازك';
-  el.loadSub.textContent = 'تنزيل ≈ ' + spec.size + ' ميجا مرة واحدة. سيبه في المقدمة لحد ما يخلص.';
-  el.barFill.style.width = '0%';
-  el.pct.textContent = '0%';
-  el.detail.textContent = '…';
-  setStatus('بيتم التحميل…');
+async function callEndpoint(ep, messages, onDelta) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 60000);
+  let res;
   try {
-    engine = await webllm.CreateMLCEngine(modelId, { initProgressCallback: progressText });
-    show(null);
-    setStatus('على جهازك · مفيش حاجة بتطلع');
-    enterChat();
-    el.input.focus();
-  } catch (err) {
-    console.error(err);
-    fail(err);
+    const body = { messages, stream: true, max_tokens: ep.max, temperature: 0.6 };
+    if (ep.model) body.model = ep.model;
+    res = await fetch(ep.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: ctl.signal
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    throw new NetError('network');
   }
+  clearTimeout(timer);
+
+  if (res.status === 429 || res.status === 408 || res.status >= 500) throw new NetError('busy ' + res.status);
+
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const j = await res.json();
+      detail = (j && j.error && (j.error.message || j.error.code)) || JSON.stringify(j).slice(0, 200);
+    } catch {}
+    return { refused: true, text: 'السيرفر رفض الطلب' + (detail ? ' — ' + String(detail).slice(0, 180) : '') + '.' };
+  }
+
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('event-stream') && res.body) {
+    const reader = res.body.getReader();
+    const dec2 = new TextDecoder();
+    let buf = '', acc = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec2.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t.startsWith('data:')) continue;
+        const payload = t.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        try {
+          const j = JSON.parse(payload);
+          const d = j.choices?.[0]?.delta?.content || '';
+          if (d) { acc += d; onDelta(acc); }
+        } catch {}
+      }
+    }
+    return { text: acc.trim() };
+  }
+
+  const j = await res.json();
+  return { text: (j.choices?.[0]?.message?.content || '').trim() };
 }
 
-function fail(err) {
-  const msg = String((err && (err.message || err)) || '');
-  show('error');
-  setStatus('مش قادر يقوم');
-  el.errTitle.textContent = 'ديشا مش قادر يقوم';
-  if (/webgpu|adapter|device/i.test(msg)) {
-    el.errText.textContent = 'المتصفح مش قادر يشغّل WebGPU على الجهاز ده. جرّب تحديث Chrome أو جهاز أحدث.';
-  } else if (/fetch|network|failed to fetch|load|buffer|limit/i.test(msg)) {
-    el.errText.textContent = 'التحميل وقف. اتأكد إن النت شغال وجرّب تاني — التحميل بيكمّل من مكانه.';
-  } else {
-    el.errText.textContent = 'حصلت مشكلة وأنا بجهّز الموديل. جرّب تاني أو استخدم النسخة الأصغر.';
-  }
-  el.errLight.hidden = (modelKey === 'light');
+async function serverReply(messages, onDelta, ep) {
+  const r = await callEndpoint(ep || PRIMARY, messages, onDelta);
+  if (r.refused) return r;
+  if (!r.text) throw new NetError('empty');
+  return r;
 }
 
 function buildMessages() {
@@ -249,51 +268,46 @@ function dotsHTML() { return '<span class="dots"><i></i><i></i><i></i></span>'; 
 
 function failReply(wrap, bubble) {
   bubble.classList.add('failed');
-  bubble.textContent = 'حصلت مشكلة وأنا بكتب الرد. جرّب تاني.';
+  bubble.textContent = 'مش قادر أوصل دلوقتي — ممكن يكون مشغول أو النت فصل.';
   const box = document.createElement('div');
   box.className = 'retry';
   const again = document.createElement('button');
   again.className = 'btn2';
   again.textContent = 'جرّب تاني';
-  again.addEventListener('click', () => retryInto(wrap, bubble));
+  again.addEventListener('click', () => retryInto(wrap, bubble, PRIMARY));
+  const alt = document.createElement('button');
+  alt.className = 'btn2';
+  alt.textContent = 'خدمة تانية (بتحتفظ بالرسايل لحد يوم)';
+  alt.addEventListener('click', () => retryInto(wrap, bubble, ALT));
   box.appendChild(again);
+  box.appendChild(alt);
   wrap.appendChild(box);
 }
 
-async function retryInto(wrap, bubble) {
+async function retryInto(wrap, bubble, ep) {
   const old = wrap.querySelector('.retry');
   if (old) old.remove();
   bubble.classList.remove('failed');
   bubble.innerHTML = dotsHTML();
   setBusy(true);
   setStatus('بيكتب…');
-  let acc = '';
   try {
-    const stream = await engine.chat.completions.create({
-      messages: buildMessages(), stream: true, temperature: 0.6, top_p: 0.9, max_tokens: MAX_NEW_TOKENS
-    });
-    for await (const chunk of stream) {
-      const d = chunk.choices?.[0]?.delta?.content || '';
-      if (!d) continue;
-      acc += d;
-      bubble.textContent = acc;
-      scrollDown();
-    }
-    renderContent(bubble, acc.trim() || 'مش قادر أرد على ده.');
-    history.push({ role: 'assistant', content: bubble.textContent });
+    const r = await serverReply(buildMessages(), (acc) => { bubble.textContent = acc; scrollDown(); }, ep);
+    renderContent(bubble, r.text);
+    if (r.refused) bubble.classList.add('failed');
+    history.push({ role: 'assistant', content: r.text });
     saveHistory();
   } catch (e) {
-    console.error(e);
     failReply(wrap, bubble);
   } finally {
     setBusy(false);
-    setStatus('على جهازك · مفيش حاجة بتطلع');
+    setStatus('جاهز');
   }
 }
 
 async function send() {
   const text = el.input.value.trim();
-  if (!text || busy || !engine) return;
+  if (!text || busy) return;
   const greet = el.chat.querySelector('[data-greeting]');
   if (greet) greet.remove();
 
@@ -313,42 +327,27 @@ async function send() {
   setBusy(true);
   setStatus('بيكتب…');
 
-  let acc = '';
-  let last = 0;
   try {
-    const stream = await engine.chat.completions.create({
-      messages: buildMessages(), stream: true, temperature: 0.6, top_p: 0.9, max_tokens: MAX_NEW_TOKENS
+    const r = await serverReply(buildMessages(), (acc) => {
+      bubble.textContent = acc;
+      scrollDown();
     });
-    for await (const chunk of stream) {
-      const d = chunk.choices?.[0]?.delta?.content || '';
-      if (!d) continue;
-      acc += d;
-      const now = performance.now();
-      if (now - last > 80) { bubble.textContent = acc; scrollDown(); last = now; }
-    }
-    if (!acc.trim()) acc = 'مش قادر أرد على ده. جرّب تصيغه بطريقة تانية.';
-    renderContent(bubble, acc.trim());
-    history.push({ role: 'assistant', content: bubble.textContent });
+    renderContent(bubble, r.text);
+    if (r.refused) bubble.classList.add('failed');
+    history.push({ role: 'assistant', content: r.text });
     saveHistory();
-  } catch (err) {
-    console.error(err);
-    if (acc.trim()) {
-      renderContent(bubble, acc.trim());
-      history.push({ role: 'assistant', content: bubble.textContent });
-      saveHistory();
-    } else {
-      failReply(wrap, bubble);
-    }
+  } catch (e) {
+    console.error(e);
+    failReply(wrap, bubble);
   } finally {
     setBusy(false);
-    setStatus('على جهازك · مفيش حاجة بتطلع');
-    scrollDown();
+    setStatus('جاهز');
     el.input.focus();
   }
 }
 
 async function stop() {
-  try { await engine.interruptGenerate(); } catch {}
+  // الإيقاف مش متاح في وضع الخدمة، والزر بيرجع يبعت
 }
 
 function autoGrow() {
@@ -357,7 +356,7 @@ function autoGrow() {
 }
 
 function wire() {
-  el.sendBtn.addEventListener('click', () => { busy ? stop() : send(); });
+  el.sendBtn.addEventListener('click', () => { send(); });
   el.input.addEventListener('input', autoGrow);
   el.input.addEventListener('keydown', (e) => {
     const coarse = window.matchMedia('(pointer: coarse)').matches;
@@ -374,39 +373,14 @@ function wire() {
     el.chat.appendChild(wrap);
   });
   $('secBtn').addEventListener('click', () => openSecurityPanel());
-  $('retryGpu').addEventListener('click', () => location.reload());
-  $('errReload').addEventListener('click', () => location.reload());
-  $('errLight').addEventListener('click', () => initModel('light'));
-  document.querySelectorAll('.modelCard').forEach(card => {
-    card.addEventListener('click', () => initModel(card.dataset.model));
-  });
 }
 
-async function boot() {
+function boot() {
   wire();
   renderAll();
   autoGrow();
-
-  if (!('gpu' in navigator)) { show('nogpu'); return; }
-  let adapter = null;
-  try { adapter = await navigator.gpu.requestAdapter(); } catch {}
-  if (!adapter) { show('nogpu'); return; }
-  variant = adapter.features.has('shader-f16') ? 'f16' : 'f32';
-
-  try {
-    webllm = await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
-  } catch (err) {
-    console.error(err);
-    show('error');
-    el.errTitle.textContent = 'مش قادر أحمّل ديشا';
-    el.errText.textContent = 'ملفات الموديل مش وصلت. اتأكد من النت وجرّب تاني.';
-    el.errLight.hidden = true;
-    return;
-  }
-
-  const cached = await webllm.hasModelInCache(MODELS[modelKey].ids[variant]).catch(() => false);
-  if (cached) initModel(modelKey);
-  else show('welcome');
+  enterChat();
+  el.input.focus();
 }
 
 window.__desha = { renderContent, bubbleNode };
