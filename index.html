@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="./styles.css?v=16" />
+<link rel="stylesheet" href="./styles.css?v=20" />
 </head>
 <body>
 <div class="app" id="app">
@@ -24,21 +24,22 @@
       <div class="mark" aria-hidden="true">د</div>
       <div class="brandtext">
         <h1>ديشا</h1>
-        <p id="status">مساعدك على جهازك</p>
+        <p id="status">سيرفر · الرد من برة</p>
       </div>
     </div>
-    <button class="chip" id="modeBtn" title="غيّر الوضع">سيرفر</button>
-    <button class="iconbtn" id="secBtn" title="أدوات الأمان" aria-label="أدوات الأمان">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
-    </button>
-    <button class="iconbtn" id="clearBtn" title="مسح المحادثة" aria-label="مسح المحادثة" hidden>
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
-    </button>
+    <div class="topactions">
+      <button class="iconbtn" id="secBtn" title="أدوات الأمان" aria-label="أدوات الأمان">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      </button>
+      <button class="iconbtn" id="clearBtn" title="مسح المحادثة" aria-label="مسح المحادثة" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
+      </button>
+    </div>
   </header>
 
   <main class="chat" id="chat" aria-live="polite"></main>
 
-  <div class="composer" id="composer" hidden>
+  <div class="composer" id="composer">
     <div class="composerInner">
       <textarea id="input" rows="1" placeholder="اكتب لديشا…" enterkeyhint="send" autocomplete="off"></textarea>
       <button class="sendbtn" id="sendBtn" aria-label="إرسال">
@@ -46,84 +47,11 @@
         <svg class="ic-stop" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" hidden><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
       </button>
     </div>
-    <p class="note" id="note">رسائلك بتتبعت لخدمة مجانية على النت عشان تتجاوب.</p>
+    <p class="note warnline" id="note">رسائلك بتتبعت لخدمة مجانية على النت عشان تتجاوب. مفيش تسجيل ولا حساب.</p>
     <p class="note secrets" id="secretsNote">متلزقش هنا باسوردات ولا مفاتيح API ولا توكنات ولا بيانات حد تاني.</p>
   </div>
 
-  <!-- شاشة الترحيب / اختيار الموديل -->
-  <section class="sheet" id="welcome">
-    <div class="sheetCard">
-      <div class="mark big" aria-hidden="true">د</div>
-      <h2>أهلاً، أنا ديشا</h2>
-      <p class="lead">اختار الطريقة: تشتغل على طول من غير تنزيل، أو الموديل يبقى على جهازك.</p>
-
-      <div class="models">
-        <button class="modelCard hero" data-mode="server">
-          <span class="modelTop"><span class="modelName">ابدأ على طول</span><span class="badge">الأسرع</span></span>
-          <span class="modelMeta">من غير تنزيل · من غير حساب · الرد في ثانية</span>
-          <span class="priv warn">رسائلك بتتبعت لخدمة مجانية على النت عشان تتجاوب.</span>
-        </button>
-
-        <p class="or">أو خليها على جهازك</p>
-
-        <button class="modelCard" data-mode="local-main">
-          <span class="modelTop"><span class="modelName">ديشا الأساسي</span><span class="badge soft">أحسن عربي</span></span>
-          <span class="modelMeta">تنزيل ≈ 880 ميجا مرة واحدة</span>
-          <span class="priv good">مفيش أي حاجة بتطلع من جهازك.</span>
-        </button>
-        <button class="modelCard" data-mode="local-light">
-          <span class="modelTop"><span class="modelName">ديشا الخفيف</span><span class="badge soft">أصغر</span></span>
-          <span class="modelMeta">تنزيل ≈ 290 ميجا مرة واحدة</span>
-          <span class="priv good">مفيش أي حاجة بتطلع من جهازك.</span>
-        </button>
-      </div>
-      <p class="fine">وضع الجهاز بيشتغل بعد التحميل الأول من غير نت. وضع السيرفر محتاج نت دايمًا.</p>
-    </div>
-  </section>
-
-  <!-- شاشة التحميل -->
-  <section class="sheet" id="loading" hidden>
-    <div class="sheetCard">
-      <div class="spinner" aria-hidden="true"></div>
-      <h2 id="loadTitle">بيتم تجهيز ديشا</h2>
-      <p class="lead" id="loadSub">بنزّل الموديل (≈ 880 ميجا). سيبه في المقدمة لحد ما يخلص.</p>
-      <div class="bar"><div class="barFill" id="barFill"></div></div>
-      <div class="barRow"><span id="pct">0%</span><span id="detail">…</span></div>
-    </div>
-  </section>
-
-  <!-- شاشة عدم الدعم -->
-  <section class="sheet" id="nogpu" hidden>
-    <div class="sheetCard">
-      <div class="mark big warn" aria-hidden="true">!</div>
-      <h2>المتصفح ده مش بيدعم WebGPU</h2>
-      <p class="lead">ديشا بيشغّل الموديل على كارت الرسومات بتاع الجهاز، وده محتاج WebGPU. مش مشكلة في النت عندك.</p>
-      <ol class="steps">
-        <li>افتح الصفحة من <b>Chrome</b> على أندرويد (مش متصفح جوه تطبيق).</li>
-        <li>حدّث Chrome من Play Store لآخر إصدار.</li>
-        <li>لو الجهاز أندرويد 11 أو أقدم، جرّب من جهاز أحدث.</li>
-      </ol>
-      <div class="row2">
-        <button class="primary" id="nogpuServer">اشتغل على السيرفر بدل كده</button>
-        <button class="ghost" id="retryGpu">جرّب تاني</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- شاشة خطأ -->
-  <section class="sheet" id="error" hidden>
-    <div class="sheetCard">
-      <div class="mark big warn" aria-hidden="true">!</div>
-      <h2 id="errTitle">حصلت مشكلة</h2>
-      <p class="lead" id="errText">…</p>
-      <div class="row2">
-        <button class="primary" id="errLight">جرّب الموديل الخفيف</button>
-        <button class="ghost" id="errReload">إعادة تحميل</button>
-      </div>
-    </div>
-  </section>
-
 </div>
-<script type="module" src="./app.js?v=16"></script>
+<script type="module" src="./app.js?v=20"></script>
 </body>
 </html>
