@@ -1,5 +1,7 @@
 /* ديشا — مساعد شخصي شغال جوه المتصفح. الموديل بيشتغل على جهاز المستخدم. */
 
+import { openSecurityPanel, securityPersonaAppend } from './security.js';
+
 const SYSTEM_PROMPT = `اسمك ديشا، مساعد شخصي شغال على هاتف المستخدم بدون إنترنت.
 اتكلم بالمصري، ولو المستخدم كتب بلغة تانية رد بنفس اللغة.
 في الترجمة: اكتب الترجمة الإنجليزية بس، ومتكتبش النص العربي الأصلي في الرد، وانقل الأرقام والتواريخ زي ما هي.
@@ -40,6 +42,9 @@ let modelKey = localStorage.getItem(MODEL_KEY) || 'main';
 let variant = 'f16';
 let busy = false;
 let history = loadHistory();
+let secMode = false;
+try { secMode = localStorage.getItem('desha.secmode.v1') === '1'; } catch {}
+document.addEventListener('desha-secmode', (e) => { secMode = !!e.detail; });
 
 function loadHistory() {
   try {
@@ -175,7 +180,8 @@ function fail(err) {
 /* ---------- الإرسال ---------- */
 function buildMessages() {
   const recent = history.slice(-MAX_TURNS * 2);
-  return [{ role: 'system', content: SYSTEM_PROMPT }, ...recent.map(m => ({ role: m.role, content: m.content }))];
+  const sys = SYSTEM_PROMPT + (secMode ? '\n\n' + securityPersonaAppend() : '');
+  return [{ role: 'system', content: sys }, ...recent.map(m => ({ role: m.role, content: m.content }))];
 }
 
 async function send() {
@@ -259,7 +265,7 @@ function wire() {
     wrap.dataset.greeting = '1';
     el.chat.appendChild(wrap);
   });
-  el.retryGpu = $('retryGpu');
+  $('secBtn').addEventListener('click', () => openSecurityPanel());
   $('retryGpu').addEventListener('click', () => location.reload());
   $('errReload').addEventListener('click', () => location.reload());
   $('errLight').addEventListener('click', () => initModel('light'));
