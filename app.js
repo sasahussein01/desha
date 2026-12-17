@@ -78,6 +78,51 @@ function codeBlock(code, lang) {
   return wrap;
 }
 
+function inlineFrag(text) {
+  const frag = document.createDocumentFragment();
+  const parts = String(text).split(/(\*\*[^*]+\*\*)/g);
+  for (const p of parts) {
+    if (p.startsWith('**') && p.endsWith('**') && p.length > 4) {
+      const s = document.createElement('strong');
+      s.textContent = p.slice(2, -2);
+      frag.appendChild(s);
+    } else if (p) {
+      frag.appendChild(document.createTextNode(p));
+    }
+  }
+  return frag;
+}
+
+function renderProse(container, text) {
+  let list = null;
+  for (const raw of String(text).split('\n')) {
+    const line = raw.replace(/\s+$/, '');
+    const h = line.match(/^\s*#{1,6}\s+(.*)$/);
+    const li = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+    if (h) {
+      list = null;
+      const d = document.createElement('div');
+      d.className = 'md-h';
+      d.appendChild(inlineFrag(h[1]));
+      container.appendChild(d);
+    } else if (li) {
+      if (!list) { list = document.createElement('div'); list.className = 'md-li'; container.appendChild(list); }
+      const row = document.createElement('div');
+      row.className = 'md-row';
+      row.appendChild(inlineFrag(li[1]));
+      list.appendChild(row);
+    } else if (!line.trim()) {
+      list = null;
+    } else {
+      list = null;
+      const d = document.createElement('div');
+      d.className = 'md-p';
+      d.appendChild(inlineFrag(line));
+      container.appendChild(d);
+    }
+  }
+}
+
 function renderContent(bubble, text) {
   bubble.textContent = '';
   const parts = String(text).split('```');
@@ -88,7 +133,7 @@ function renderContent(bubble, text) {
       if (prose) {
         const p = document.createElement('div');
         p.className = 'prose';
-        p.textContent = prose;
+        renderProse(p, prose);
         bubble.appendChild(p);
       }
     } else {
