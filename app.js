@@ -1,6 +1,7 @@
 /* ديشا — مساعد شخصي عربي. الردود بتيجي من خدمة على النت. */
 
 import { openSecurityPanel, securityPersonaAppend } from './security.js';
+import { TOOL_PROMPT, parseToolCall, runTool } from './tools.js';
 
 const SYSTEM_PROMPT = `اسمك ديشا، مساعد شخصي شغال على هاتف المستخدم.
 اتكلم بالمصري، ولو المستخدم كتب بلغة تانية رد بنفس اللغة.
@@ -287,7 +288,7 @@ async function serverReply(messages, onDelta, ep) {
 
 function buildMessages() {
   const recent = history.slice(-MAX_TURNS * 2);
-  const sys = SYSTEM_PROMPT + (secMode ? '\n\n' + securityPersonaAppend() : '');
+  const sys = SYSTEM_PROMPT + '\n\n' + TOOL_PROMPT + (secMode ? '\n\n' + securityPersonaAppend() : '');
   return [{ role: 'system', content: sys }, ...recent.map(m => ({ role: m.role, content: m.content }))];
 }
 
@@ -332,6 +333,21 @@ async function retryInto(wrap, bubble, ep) {
   }
 }
 
+function addChip(wrap, label, text) {
+  const chip = document.createElement('div');
+  chip.className = 'toolchip';
+  const n = document.createElement('span');
+  n.className = 'tcName';
+  n.textContent = 'أداة: ' + label;
+  const v = document.createElement('span');
+  v.className = 'tcRes';
+  const clean = String(text).replace(/\s+/g, ' ').trim();
+  v.textContent = clean.length > 90 ? clean.slice(0, 90) + '…' : clean;
+  chip.appendChild(n);
+  chip.appendChild(v);
+  wrap.insertBefore(chip, wrap.firstChild);
+}
+
 async function send() {
   const text = el.input.value.trim();
   if (!text || busy) return;
@@ -355,14 +371,58 @@ async function send() {
   setStatus('بيكتب…');
 
   try {
-    const r = await serverReply(buildMessages(), (acc) => {
-      bubble.textContent = acc;
+    const msgs = buildMessages();
+    let rounds = 0;
+    let answered = false;
+    while (!answered) {
+      const r = await serverReply(msgs, (acc) => {
+        bubble.textContent = acc;
+        scrollDown();
+      });
+      if (r.refused) {
+        renderContent(bubble, r.text);
+        bubble.classList.add('failed');
+        history.push({ role: 'assistant', content: r.text });
+        saveHistory();
+        break;
+      }
+      const call = parseToolCall(r.text);
+      if (!call) {
+        renderContent(bubble, r.text);
+        history.push({ role: 'assistant', content: r.text });
+        saveHistory();
+        break;
+      }
+      if (call.error) {
+        if (rounds >= 1) {
+          renderContent(bubble, r.text);
+          history.push({ role: 'assistant', content: r.text });
+          saveHistory();
+          break;
+        }
+        msgs.push({ role: 'assistant', content: r.text });
+        msgs.push({ role: 'user', content: 'البلوك مش مظبوط. لو محتاج أداة اكتب بلوك ```tool فيه JSON صالح لوحده، أو جاوب على طول من غير أداة.' });
+        bubble.innerHTML = dotsHTML();
+        rounds++;
+        continue;
+      }
+      if (rounds >= 2) {
+        renderContent(bubble, r.text);
+        history.push({ role: 'assistant', content: r.text });
+        saveHistory();
+        break;
+      }
+      const res = await runTool(call.name, call.args);
+      addChip(wrap, res.label || call.name, res.text);
+      msgs.push({ role: 'assistant', content: r.text });
+      msgs.push({
+        role: 'user',
+        content: 'نتيجة الأداة ' + call.name + ': ' + res.text + '\nاكتب الرد النهائي للمستخدم بالعربي على أساس النتيجة دي، ومتذكرش اسم الأداة ولا الشكل التقني.'
+      });
+      bubble.innerHTML = dotsHTML();
+      rounds++;
       scrollDown();
-    });
-    renderContent(bubble, r.text);
-    if (r.refused) bubble.classList.add('failed');
-    history.push({ role: 'assistant', content: r.text });
-    saveHistory();
+    }
   } catch (e) {
     console.error(e);
     failReply(wrap, bubble);
