@@ -260,3 +260,10 @@ body{
 .chat{overflow-x:hidden}
 .code{max-width:100%;min-width:0;box-sizing:border-box}
 .code pre{max-width:100%;box-sizing:border-box}
+
+/* ===== شريحة الأداة ===== */
+.toolchip{display:flex;flex-direction:column;gap:2px;margin-bottom:6px;padding:7px 11px;border-radius:12px;
+  background:rgba(242,181,68,.09);border:1px solid rgba(242,181,68,.28);max-width:100%}
+.tcName{font-size:10.5px;color:#d9a94f;font-weight:600}
+.tcRes{font-size:11.5px;color:#b9c6d6;direction:ltr;text-align:left;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
