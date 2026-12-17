@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="./styles.css?v=20" />
+<link rel="stylesheet" href="./styles.css?v=22" />
 </head>
 <body>
 <div class="app" id="app">
@@ -24,7 +24,7 @@
       <div class="mark" aria-hidden="true">د</div>
       <div class="brandtext">
         <h1>ديشا</h1>
-        <p id="status">على جهازك</p>
+        <p id="status">جاهز</p>
       </div>
     </div>
     <div class="topactions">
@@ -39,7 +39,7 @@
 
   <main class="chat" id="chat" aria-live="polite"></main>
 
-  <div class="composer" id="composer" hidden>
+  <div class="composer" id="composer">
     <div class="composerInner">
       <textarea id="input" rows="1" placeholder="اكتب لديشا…" enterkeyhint="send" autocomplete="off"></textarea>
       <button class="sendbtn" id="sendBtn" aria-label="إرسال">
@@ -47,66 +47,11 @@
         <svg class="ic-stop" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" hidden><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
       </button>
     </div>
-    <p class="note" id="note">الموديل بتاعك شغال جوه جهازك. مفيش أي رسالة بتتبعت لأي سيرفر.</p>
+    <p class="note warnline" id="note">رسائلك بتتبعت لخدمة مجانية على النت عشان تتجاوب. مفيش تسجيل ولا حساب.</p>
+    <p class="note secrets" id="secretsNote">متلزقش هنا باسوردات ولا مفاتيح API ولا توكنات ولا بيانات حد تاني.</p>
   </div>
 
-  <section class="sheet" id="welcome" hidden>
-    <div class="sheetCard">
-      <div class="mark big" aria-hidden="true">د</div>
-      <h2>أهلاً، أنا ديشا</h2>
-      <p class="lead">الموديل بتاعك، بينزل مرة واحدة على جهازك. بعد كده شغال من غير نت، ومفيش أي حاجة بتطلع من هنا.</p>
-
-      <div class="models">
-        <button class="modelCard hero" data-model="light">
-          <span class="modelTop"><span class="modelName">ابدأ</span><span class="badge">أصغر تنزيل</span></span>
-          <span class="modelMeta">تنزيل ≈ 290 ميجا مرة واحدة · بعدها أوفلاين للأبد</span>
-        </button>
-        <button class="modelCard" data-model="main">
-          <span class="modelTop"><span class="modelName">نسخة أقوى</span><span class="badge soft">≈ 880 ميجا</span></span>
-          <span class="modelMeta">عربي أحسن وردود أطول · نفس الخصوصية</span>
-        </button>
-      </div>
-      <p class="fine">يفضَّل التحميل على واي فاي. بعد التحميل، الشغل كله على الجهاز.</p>
-    </div>
-  </section>
-
-  <section class="sheet" id="loading" hidden>
-    <div class="sheetCard">
-      <div class="spinner" aria-hidden="true"></div>
-      <h2 id="loadTitle">بنزّل الموديل على جهازك</h2>
-      <p class="lead" id="loadSub">تنزيل ≈ 290 ميجا. سيبه في المقدمة لحد ما يخلص.</p>
-      <div class="bar"><div class="barFill" id="barFill"></div></div>
-      <div class="barRow"><span id="pct">0%</span><span id="detail">…</span></div>
-    </div>
-  </section>
-
-  <section class="sheet" id="nogpu" hidden>
-    <div class="sheetCard">
-      <div class="mark big warn" aria-hidden="true">!</div>
-      <h2>المتصفح ده مش بيدعم WebGPU</h2>
-      <p class="lead">ديشا بيشغّل الموديل على كارت الرسومات بتاع الجهاز، وده محتاج WebGPU. مش مشكلة في النت عندك.</p>
-      <ol class="steps">
-        <li>افتح الصفحة من <b>Chrome</b> على أندرويد (مش متصفح جوه تطبيق).</li>
-        <li>حدّث Chrome من Play Store لآخر إصدار.</li>
-        <li>لو الجهاز أندرويد 11 أو أقدم، جرّب من جهاز أحدث.</li>
-      </ol>
-      <button class="primary" id="retryGpu">جرّب تاني</button>
-    </div>
-  </section>
-
-  <section class="sheet" id="error" hidden>
-    <div class="sheetCard">
-      <div class="mark big warn" aria-hidden="true">!</div>
-      <h2 id="errTitle">حصلت مشكلة</h2>
-      <p class="lead" id="errText">…</p>
-      <div class="row2">
-        <button class="primary" id="errReload">جرّب تاني</button>
-        <button class="ghost" id="errLight">النسخة الأصغر</button>
-      </div>
-    </div>
-  </section>
-
 </div>
-<script type="module" src="./app.js?v=20"></script>
+<script type="module" src="./app.js?v=22"></script>
 </body>
 </html>
