@@ -44,10 +44,8 @@ let busy = false;
 let history = loadHistory();
 let mode = 'server';
 try { mode = localStorage.getItem('desha.mode.v1') || 'server'; } catch {}
-const SERVER_CHAIN = [
-  { url: 'https://api.apiaifree.com/v1/chat/completions', model: null, max: 700 },
-  { url: 'https://api.llm7.io/v1/chat/completions', model: 'gpt-oss:20b', max: 1200 }
-];
+const PRIMARY = { url: 'https://api.apiaifree.com/v1/chat/completions', model: null, max: 700 };
+const ALT = { url: 'https://api.llm7.io/v1/chat/completions', model: 'gpt-oss:20b', max: 1200 };
 let secMode = false;
 try { secMode = localStorage.getItem('desha.secmode.v1') === '1'; } catch {}
 document.addEventListener('desha-secmode', (e) => { secMode = !!e.detail; });
@@ -126,6 +124,8 @@ function applyMode() {
     ? 'الموديل بيشتغل جوه جهازك. مفيش أي رسالة بتتبعت لأي سيرفر.'
     : 'رسائلك بتتبعت لخدمة مجانية على النت عشان تتجاوب. مفيش تسجيل ولا حساب.';
   el.note.classList.toggle('warnline', !local);
+  const sn = $('secretsNote');
+  if (sn) sn.hidden = local;
   el.modeBtn.textContent = local ? 'على جهازك' : 'سيرفر';
   el.modeBtn.classList.toggle('local', local);
   el.status.textContent = local ? 'على جهازك · مفيش حاجة بتطلع' : 'سيرفر · الرد من برة';
@@ -158,51 +158,78 @@ function enterChat() {
 }
 
 /* ---------- الرد من السيرفر ---------- */
-async function serverReply(messages, onDelta) {
-  let lastErr = null;
-  for (const ep of SERVER_CHAIN) {
-    try {
-      const body = { messages, stream: true, max_tokens: ep.max, temperature: 0.6 };
-      if (ep.model) body.model = ep.model;
-      const res = await fetch(ep.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      if (!res.ok) { lastErr = new Error('http ' + res.status); continue; }
-      const ct = res.headers.get('content-type') || '';
-      if (ct.includes('event-stream') && res.body) {
-        const reader = res.body.getReader();
-        const dec2 = new TextDecoder();
-        let buf = '', acc = '';
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buf += dec2.decode(value, { stream: true });
-          const lines = buf.split('\n');
-          buf = lines.pop();
-          for (const line of lines) {
-            const t = line.trim();
-            if (!t.startsWith('data:')) continue;
-            const payload = t.slice(5).trim();
-            if (!payload || payload === '[DONE]') continue;
-            try {
-              const j = JSON.parse(payload);
-              const d = j.choices?.[0]?.delta?.content || '';
-              if (d) { acc += d; onDelta(acc); }
-            } catch {}
-          }
-        }
-        if (acc.trim()) return acc.trim();
-        lastErr = new Error('empty stream'); continue;
-      }
-      const j = await res.json();
-      const txt = (j.choices?.[0]?.message?.content || '').trim();
-      if (txt) return txt;
-      lastErr = new Error('empty body');
-    } catch (e) { lastErr = e; }
+class NetError extends Error {}
+
+async function callEndpoint(ep, messages, onDelta) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 45000);
+  let res;
+  try {
+    const body = { messages, stream: true, max_tokens: ep.max, temperature: 0.6 };
+    if (ep.model) body.model = ep.model;
+    res = await fetch(ep.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: ctl.signal
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    throw new NetError('network');
   }
-  throw lastErr || new Error('all endpoints failed');
+  clearTimeout(timer);
+
+  if (res.status === 429 || res.status === 408 || res.status >= 500) throw new NetError('busy ' + res.status);
+
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const j = await res.json();
+      detail = (j && j.error && (j.error.message || j.error.code)) || JSON.stringify(j).slice(0, 200);
+    } catch {}
+    return {
+      refused: true,
+      text: 'السيرفر رفض الطلب' + (detail ? ' — ' + String(detail).slice(0, 180) : '') + '.\nمش هدوّر على خدمة تانية من ورا ظهرك، ده رده وهو رده.'
+    };
+  }
+
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('event-stream') && res.body) {
+    const reader = res.body.getReader();
+    const dec2 = new TextDecoder();
+    let buf = '', acc = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec2.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t.startsWith('data:')) continue;
+        const payload = t.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        try {
+          const j = JSON.parse(payload);
+          const d = j.choices?.[0]?.delta?.content || '';
+          if (d) { acc += d; onDelta(acc); }
+        } catch {}
+      }
+    }
+    return { text: acc.trim() };
+  }
+
+  const j = await res.json();
+  return { text: (j.choices?.[0]?.message?.content || '').trim() };
+}
+
+/* الرد الأساسي: مفيش تبديل تلقائي لخدمة تانية. الفشل في النقل بيرجع للمستخدم يقرر. */
+async function serverReply(messages, onDelta, ep) {
+  const target = ep || PRIMARY;
+  const r = await callEndpoint(target, messages, onDelta);
+  if (r.refused) return r;
+  if (!r.text) throw new NetError('empty');
+  return r;
 }
 
 /* ---------- الحالة ---------- */
@@ -289,20 +316,29 @@ function failReply(wrap, bubble) {
   bubble.textContent = 'مش قادر أوصل للسيرفر دلوقتي — ممكن يكون مشغول أو النت فصل.';
   const box = document.createElement('div');
   box.className = 'retry';
-  const b1 = document.createElement('button');
-  b1.className = 'btn2';
-  b1.textContent = 'جرّب تاني';
-  b1.addEventListener('click', () => retryInto(wrap, bubble));
-  const b2 = document.createElement('button');
-  b2.className = 'btn2';
-  b2.textContent = 'شغّل الموديل على جهازك';
-  b2.addEventListener('click', () => { show(null); chooseMode('local-main'); });
-  box.appendChild(b1);
-  box.appendChild(b2);
+
+  const again = document.createElement('button');
+  again.className = 'btn2';
+  again.textContent = 'جرّب تاني';
+  again.addEventListener('click', () => retryInto(wrap, bubble, PRIMARY));
+
+  const alt = document.createElement('button');
+  alt.className = 'btn2';
+  alt.textContent = 'خدمة تانية (بتحتفظ بالرسايل لحد يوم)';
+  alt.addEventListener('click', () => retryInto(wrap, bubble, ALT));
+
+  const local = document.createElement('button');
+  local.className = 'btn2';
+  local.textContent = 'الموديل على جهازك';
+  local.addEventListener('click', () => { show(null); chooseMode('local-main'); });
+
+  box.appendChild(again);
+  box.appendChild(alt);
+  box.appendChild(local);
   wrap.appendChild(box);
 }
 
-async function retryInto(wrap, bubble) {
+async function retryInto(wrap, bubble, ep) {
   const old = wrap.querySelector('.retry');
   if (old) old.remove();
   bubble.classList.remove('failed');
@@ -310,9 +346,9 @@ async function retryInto(wrap, bubble) {
   setBusy(true);
   setStatus('بيكتب…');
   try {
-    const txt = await serverReply(buildMessages(), (acc) => { bubble.textContent = acc; scrollDown(); });
-    bubble.textContent = txt;
-    history.push({ role: 'assistant', content: txt });
+    const r = await serverReply(buildMessages(), (acc) => { bubble.textContent = acc; scrollDown(); }, ep);
+    bubble.textContent = r.text;
+    history.push({ role: 'assistant', content: r.text });
     saveHistory();
   } catch (e) {
     failReply(wrap, bubble);
@@ -349,12 +385,13 @@ async function send() {
 
   if (!isLocal()) {
     try {
-      const txt = await serverReply(buildMessages(), (acc) => {
+      const r = await serverReply(buildMessages(), (acc) => {
         bubble.textContent = acc;
         scrollDown();
       });
-      bubble.textContent = txt;
-      history.push({ role: 'assistant', content: txt });
+      bubble.textContent = r.text;
+      if (r.refused) bubble.classList.add('failed');
+      history.push({ role: 'assistant', content: r.text });
       saveHistory();
     } catch (e) {
       console.error(e);
