@@ -8,7 +8,7 @@ const SYSTEM_PROMPT = `اسمك ديشا، مساعد شخصي شغال على �
 لو الطلب فيه أكتر من خطوة، نفّذها كلها ورد بالنتيجة النهائية بس.
 لو مش متأكد قول "مش متأكد" ومتألفش. متعرفش أخبار أو أسعار اليوم.
 في أي شرح أو سؤال "إزاي" أو كود: رد كامل ومفصّل — اشرح الفكرة، بعدين الخطوات واحدة واحدة، وبعدين مثال. متقطعش الرد ومتسيبش خطوة ناقصة.
-الكود تحطه في بلوك ``` مع اسم اللغة، والشرح حواليه بالعربي.
+الكود تحطه في بلوك \`\`\` مع اسم اللغة، والشرح حواليه بالعربي.
 متكتبش خطوات تفكيرك.`;
 
 const PRIMARY = { url: 'https://api.apiaifree.com/v1/chat/completions', model: null, max: 2400 };
@@ -39,24 +39,6 @@ function saveHistory() {
   try { localStorage.setItem(CHAT_KEY, JSON.stringify(history.slice(-40))); } catch {}
 }
 
-const $ = (id) => document.getElementById(id);
-const el = {
-  chat: $('chat'), input: $('input'), sendBtn: $('sendBtn'), composer: $('composer'),
-  status: $('status'), clearBtn: $('clearBtn'), note: $('note'),
-  welcome: $('welcome'), loading: $('loading'), nogpu: $('nogpu'), error: $('error'),
-  barFill: $('barFill'), pct: $('pct'), detail: $('detail'),
-  loadTitle: $('loadTitle'), loadSub: $('loadSub'),
-  errTitle: $('errTitle'), errText: $('errText')
-};
-
-let webllm = null;
-let engine = null;
-let modelKey = localStorage.getItem(MODEL_KEY) || 'light';
-let busy = false;
-let history = loadHistory();
-let secMode = false;
-try { secMode = localStorage.getItem('desha.secmode.v1') === '1'; } catch {}
-document.addEventListener('desha-secmode', (e) => { secMode = !!e.detail; });
 
 
 /* ---------- رسم المحتوى + مربع الكود ---------- */
