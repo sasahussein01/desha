@@ -255,3 +255,8 @@ body{
 .md-row{position:relative;padding-inline-start:15px;margin-bottom:3px;white-space:pre-wrap}
 .md-row::before{content:'•';position:absolute;inset-inline-start:0;color:var(--gold);opacity:.8}
 .prose strong{color:#fff4dd}
+.msg{min-width:0}
+.bubble{max-width:100%;min-width:0;overflow:hidden}
+.chat{overflow-x:hidden}
+.code{max-width:100%;min-width:0;box-sizing:border-box}
+.code pre{max-width:100%;box-sizing:border-box}
