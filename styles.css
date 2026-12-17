@@ -215,3 +215,23 @@ body{
 .finding.note b{color:#f2c98a}
 .finding.good{background:rgba(95,191,122,.10);border:1px solid rgba(95,191,122,.30)}
 .finding.good b{color:#8fd8a4}
+
+/* ===== أوضاع التشغيل ===== */
+.chip{
+  padding:7px 13px;border-radius:99px;border:1px solid rgba(242,181,68,.4);background:var(--gold-dim);
+  color:#f7dfae;font-family:var(--font);font-size:12px;cursor:pointer;white-space:nowrap;
+}
+.chip.local{border-color:var(--line);background:var(--panel);color:var(--muted)}
+.modelCard.hero{
+  border-color:rgba(242,181,68,.45);
+  background:linear-gradient(160deg,rgba(242,181,68,.14),rgba(242,181,68,.04) 60%,#0d131c);
+  padding:16px;
+}
+.priv{display:block;margin-top:7px;font-size:11.5px;line-height:1.5}
+.priv.warn{color:#e0913f}
+.priv.good{color:#6f9c7c}
+.or{margin:4px 0 2px;text-align:center;font-size:11.5px;color:#5f6b7c}
+.note.warnline{color:#b3803c}
+.retry{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.retry .btn2{font-size:12.5px;padding:8px 12px}
+.bubble.failed{border-color:rgba(224,90,90,.4);background:rgba(224,90,90,.08)}
