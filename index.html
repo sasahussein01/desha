@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="./styles.css?v=10" />
+<link rel="stylesheet" href="./styles.css?v=12" />
 </head>
 <body>
 <div class="app" id="app">
@@ -27,6 +27,7 @@
         <p id="status">مساعدك على جهازك</p>
       </div>
     </div>
+    <button class="chip" id="modeBtn" title="غيّر الوضع">سيرفر</button>
     <button class="iconbtn" id="secBtn" title="أدوات الأمان" aria-label="أدوات الأمان">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
     </button>
@@ -45,7 +46,7 @@
         <svg class="ic-stop" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" hidden><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
       </button>
     </div>
-    <p class="note">الموديل بيشتغل جوه جهازك. مفيش أي رسالة بتتبعت لأي سيرفر.</p>
+    <p class="note" id="note">رسائلك بتتبعت لخدمة مجانية على النت عشان تتجاوب.</p>
   </div>
 
   <!-- شاشة الترحيب / اختيار الموديل -->
@@ -53,19 +54,29 @@
     <div class="sheetCard">
       <div class="mark big" aria-hidden="true">د</div>
       <h2>أهلاً، أنا ديشا</h2>
-      <p class="lead">مساعد شخصي بيشتغل جوه الموبايل. أول مرة بس بينزّل الموديل، وبعد كده بيفتح على طول.</p>
+      <p class="lead">اختار الطريقة: تشتغل على طول من غير تنزيل، أو الموديل يبقى على جهازك.</p>
 
-      <div class="models" id="models">
-        <button class="modelCard" data-model="main">
-          <span class="modelTop"><span class="modelName">ديشا الأساسي</span><span class="badge">أحسن عربي</span></span>
-          <span class="modelMeta">حجم التحميل ≈ 880 ميجا · يحتاج نت أول مرة</span>
+      <div class="models">
+        <button class="modelCard hero" data-mode="server">
+          <span class="modelTop"><span class="modelName">ابدأ على طول</span><span class="badge">الأسرع</span></span>
+          <span class="modelMeta">من غير تنزيل · من غير حساب · الرد في ثانية</span>
+          <span class="priv warn">رسائلك بتتبعت لخدمة مجانية على النت عشان تتجاوب.</span>
         </button>
-        <button class="modelCard" data-model="light">
-          <span class="modelTop"><span class="modelName">ديشا الخفيف</span><span class="badge soft">أسرع</span></span>
-          <span class="modelMeta">حجم التحميل ≈ 290 ميجا · لو الموبايل ضعيف</span>
+
+        <p class="or">أو خليها على جهازك</p>
+
+        <button class="modelCard" data-mode="local-main">
+          <span class="modelTop"><span class="modelName">ديشا الأساسي</span><span class="badge soft">أحسن عربي</span></span>
+          <span class="modelMeta">تنزيل ≈ 880 ميجا مرة واحدة</span>
+          <span class="priv good">مفيش أي حاجة بتطلع من جهازك.</span>
+        </button>
+        <button class="modelCard" data-mode="local-light">
+          <span class="modelTop"><span class="modelName">ديشا الخفيف</span><span class="badge soft">أصغر</span></span>
+          <span class="modelMeta">تنزيل ≈ 290 ميجا مرة واحدة</span>
+          <span class="priv good">مفيش أي حاجة بتطلع من جهازك.</span>
         </button>
       </div>
-      <p class="fine">يفضَّل تشغّل التحميل على واي فاي. بعد التحميل، الشغل كله بيحصل على الجهاز.</p>
+      <p class="fine">وضع الجهاز بيشتغل بعد التحميل الأول من غير نت. وضع السيرفر محتاج نت دايمًا.</p>
     </div>
   </section>
 
@@ -91,7 +102,10 @@
         <li>حدّث Chrome من Play Store لآخر إصدار.</li>
         <li>لو الجهاز أندرويد 11 أو أقدم، جرّب من جهاز أحدث.</li>
       </ol>
-      <button class="primary" id="retryGpu">جرّب تاني</button>
+      <div class="row2">
+        <button class="primary" id="nogpuServer">اشتغل على السيرفر بدل كده</button>
+        <button class="ghost" id="retryGpu">جرّب تاني</button>
+      </div>
     </div>
   </section>
 
@@ -109,6 +123,6 @@
   </section>
 
 </div>
-<script type="module" src="./app.js?v=10"></script>
+<script type="module" src="./app.js?v=12"></script>
 </body>
 </html>
