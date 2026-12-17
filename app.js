@@ -7,7 +7,9 @@ const SYSTEM_PROMPT = `اسمك ديشا، مساعد شخصي شغال على �
 في الترجمة: اكتب الترجمة الإنجليزية بس، ومتكتبش النص العربي الأصلي في الرد، وانقل الأرقام والتواريخ زي ما هي.
 لو الطلب فيه أكتر من خطوة، نفّذها كلها ورد بالنتيجة النهائية بس.
 لو مش متأكد قول "مش متأكد" ومتألفش. متعرفش أخبار أو أسعار اليوم.
-خليك مختصر، ومتكتبش خطوات تفكيرك.`;
+خليك مختصر، ومتكتبش خطوات تفكيرك.
+لو الطلب شرح أو خطوات أو "إزاي أعمل كذا": اتكلم بالتفصيل — اشرح الفكرة، بعدين الخطوات واحدة واحدة، وبعدين مثال. الرد الطويل مطلوب في الحالة دي.
+الترجمة تفضل ترجمة بس زي ما هي، متتحولش لشرح ولا تعليق.`;
 
 const MODELS = {
   main: {
@@ -30,10 +32,7 @@ const $ = (id) => document.getElementById(id);
 const el = {
   chat: $('chat'), input: $('input'), sendBtn: $('sendBtn'), composer: $('composer'),
   status: $('status'), clearBtn: $('clearBtn'), note: $('note'), modeBtn: $('modeBtn'),
-  welcome: $('welcome'), loading: $('loading'), nogpu: $('nogpu'), error: $('error'),
-  barFill: $('barFill'), pct: $('pct'), detail: $('detail'),
-  loadTitle: $('loadTitle'), loadSub: $('loadSub'),
-  errTitle: $('errTitle'), errText: $('errText')
+  welcome: $('welcome'), loading: $('loading'), nogpu: $('nogpu'), error: $('error')
 };
 
 let webllm = null;
@@ -44,8 +43,8 @@ let busy = false;
 let history = loadHistory();
 let mode = 'server';
 try { mode = localStorage.getItem('desha.mode.v1') || 'server'; } catch {}
-const PRIMARY = { url: 'https://api.apiaifree.com/v1/chat/completions', model: null, max: 700 };
-const ALT = { url: 'https://api.llm7.io/v1/chat/completions', model: 'gpt-oss:20b', max: 1200 };
+const PRIMARY = { url: 'https://api.apiaifree.com/v1/chat/completions', model: null, max: 2400 };
+const ALT = { url: 'https://api.llm7.io/v1/chat/completions', model: 'gpt-oss:20b', max: 2600 };
 let secMode = false;
 try { secMode = localStorage.getItem('desha.secmode.v1') === '1'; } catch {}
 document.addEventListener('desha-secmode', (e) => { secMode = !!e.detail; });
@@ -60,8 +59,10 @@ function saveHistory() {
   try { localStorage.setItem(CHAT_KEY, JSON.stringify(history.slice(-60))); } catch {}
 }
 function show(which) {
-  for (const k of ['welcome', 'loading', 'nogpu', 'error']) el[k].hidden = (k !== which);
-  if (!which) for (const k of ['welcome', 'loading', 'nogpu', 'error']) el[k].hidden = true;
+  for (const k of ['welcome', 'loading', 'nogpu', 'error']) {
+    const node = el[k];
+    if (node) node.hidden = (k !== which);
+  }
 }
 
 /* ---------- رسم الرسائل ---------- */
@@ -119,16 +120,11 @@ function renderAll() {
 function isLocal() { return mode !== 'server'; }
 
 function applyMode() {
-  const local = isLocal();
-  el.note.textContent = local
-    ? 'الموديل بيشتغل جوه جهازك. مفيش أي رسالة بتتبعت لأي سيرفر.'
-    : 'رسائلك بتتبعت لخدمة مجانية على النت عشان تتجاوب. مفيش تسجيل ولا حساب.';
-  el.note.classList.toggle('warnline', !local);
+  el.status.textContent = 'سيرفر · الرد من برة';
+  el.note.textContent = 'رسائلك بتتبعت لخدمة مجانية على النت عشان تتجاوب. مفيش تسجيل ولا حساب.';
+  el.note.classList.add('warnline');
   const sn = $('secretsNote');
-  if (sn) sn.hidden = local;
-  el.modeBtn.textContent = local ? 'على جهازك' : 'سيرفر';
-  el.modeBtn.classList.toggle('local', local);
-  el.status.textContent = local ? 'على جهازك · مفيش حاجة بتطلع' : 'سيرفر · الرد من برة';
+  if (sn) sn.hidden = false;
 }
 
 function chooseMode(m) {
@@ -327,14 +323,8 @@ function failReply(wrap, bubble) {
   alt.textContent = 'خدمة تانية (بتحتفظ بالرسايل لحد يوم)';
   alt.addEventListener('click', () => retryInto(wrap, bubble, ALT));
 
-  const local = document.createElement('button');
-  local.className = 'btn2';
-  local.textContent = 'الموديل على جهازك';
-  local.addEventListener('click', () => { show(null); chooseMode('local-main'); });
-
   box.appendChild(again);
   box.appendChild(alt);
-  box.appendChild(local);
   wrap.appendChild(box);
 }
 
@@ -466,11 +456,7 @@ function wire() {
   $('retryGpu').addEventListener('click', () => location.reload());
   $('errReload').addEventListener('click', () => location.reload());
   $('errLight').addEventListener('click', () => initModel('light'));
-  document.querySelectorAll('.modelCard').forEach(card => {
-    card.addEventListener('click', () => chooseMode(card.dataset.mode));
-  });
-  el.modeBtn.addEventListener('click', () => { show('welcome'); });
-  $('nogpuServer').addEventListener('click', () => { show(null); chooseMode('server'); });
+  // مسار الموديل المحلي محفوظ في الكود، مش ظاهر في الواجهة
 }
 
 /* ---------- الإقلاع ---------- */
@@ -479,41 +465,10 @@ async function boot() {
   renderAll();
   autoGrow();
   applyMode();
-
-  if (!isLocal()) {
-    if (history.length) {
-      show(null);
-      el.composer.hidden = false;
-      enterChat();
-    } else {
-      show('welcome');
-    }
-    return;
-  }
-
-  if (!('gpu' in navigator)) { show('nogpu'); return; }
-  let adapter = null;
-  try { adapter = await navigator.gpu.requestAdapter(); } catch {}
-  if (!adapter) { show('nogpu'); return; }
-  variant = adapter.features.has('shader-f16') ? 'f16' : 'f32';
-
-  try {
-    webllm = await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
-  } catch (err) {
-    console.error(err);
-    show('error');
-    el.errTitle.textContent = 'مش قادر أحمّل ديشا';
-    el.errText.textContent = 'ملفات الموديل مش وصلت. اتأكد من النت وجرّب تاني، أو اشتغل على السيرفر.';
-    el.errLight.hidden = true;
-    return;
-  }
-
-  const cached = await webllm.hasModelInCache(MODELS[modelKey].ids[variant]).catch(() => false);
-  if (cached) {
-    initModel(modelKey);
-  } else {
-    show('welcome');
-  }
+  el.composer.hidden = false;
+  el.clearBtn.hidden = history.length === 0;
+  enterChat();
+  el.input.focus();
 }
 
 boot();
