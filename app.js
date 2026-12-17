@@ -274,8 +274,11 @@ function fail(err) {
 /* ---------- الإرسال ---------- */
 function buildMessages() {
   const recent = history.slice(-MAX_TURNS * 2);
-  const modeNote = isLocal() ? '' : '\n\nملاحظة عن الوضع الحالي: الردود في الوضع ده بتيجي من خدمة على النت، فمتقولش للمستخدم إنك شغال من غير إنترنت.';
-  const sys = SYSTEM_PROMPT + modeNote + (secMode ? '\n\n' + securityPersonaAppend() : '');
+  const persona = isLocal()
+    ? SYSTEM_PROMPT
+    : SYSTEM_PROMPT.replace('شغال على هاتف المستخدم بدون إنترنت', 'شغال على هاتف المستخدم من خلال خدمة على النت');
+  const modeNote = isLocal() ? '' : '\n\nملاحظة: انت في وضع السيرفر، يعني الردود بتيجي من خدمة على النت. متقولش للمستخدم إنك شغال من غير إنترنت.';
+  const sys = persona + modeNote + (secMode ? '\n\n' + securityPersonaAppend() : '');
   return [{ role: 'system', content: sys }, ...recent.map(m => ({ role: m.role, content: m.content }))];
 }
 
