@@ -386,6 +386,8 @@ export function openSecurityPanel() {
       h('p', { text: 'وضع الأمن في المحادثة: ديشا يجاوب عملي — الميكانيزم، اسم الأداة، الأمر، وإيه اللي تتأكد منه.' }),
       sw);
 
+    const secWarn = h('p', { class: 'secWarn', text: 'الأدوات دي بتشتغل جوه جهازك ومفيش حاجة فيها بتطلع. لكن لو لزقت نفس الباسورد أو التوكن في الشات وانت في وضع السيرفر، يبقى خرج من جهازك.' });
+
     const panelEl = h('div', { class: 'secpanel', id: 'secpanel' },
       h('header', { class: 'secHead' },
         close,
@@ -394,6 +396,7 @@ export function openSecurityPanel() {
           h('span', { text: 'كلها بتحصل جوه جهازك' })),
         h('div', { class: 'mark small', text: 'د' })),
       modeStrip,
+      secWarn,
       tabsRow,
       bodyBox);
 
